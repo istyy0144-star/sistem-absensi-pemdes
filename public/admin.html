@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — Absensi Pemdes Parungkamal</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .page { display: none; }
+    .page.active { display: block; }
+    .filter-bar { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+    .filter-bar select, .filter-bar input { padding: 0.5rem 0.75rem; border: 1.5px solid var(--border); border-radius: 8px; font-size: 0.875rem; background: white; }
+    .slip-card { background: white; border-radius: 10px; box-shadow: var(--shadow); margin-bottom: 0.75rem; padding: 1rem; display: flex; justify-content: space-between; align-items: center; }
+    .slip-info h4 { font-size: 0.95rem; margin-bottom: 0.2rem; }
+    .slip-info p { font-size: 0.8rem; color: var(--text-muted); }
+    .slip-gaji { text-align: right; }
+    .slip-gaji .pokok { font-size: 0.78rem; color: var(--text-muted); }
+    .slip-gaji .diterima { font-size: 1rem; font-weight: 700; color: var(--primary); }
+    .slip-gaji .potongan { font-size: 0.8rem; color: #dc3545; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-overlay.hidden { display: none; }
+    .modal { background: white; border-radius: 16px; padding: 1.5rem; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; }
+    .summary-chip { display: inline-flex; align-items: center; gap: 0.3rem; background: var(--primary-light); color: var(--primary-dark); border-radius: 8px; padding: 0.4rem 0.75rem; font-size: 0.8rem; font-weight: 600; margin-right: 0.5rem; margin-bottom: 0.5rem; }
+  </style>
+</head>
+<body>
+  <!-- Modal Karyawan -->
+  <div class="modal-overlay hidden" id="modalKaryawan">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modalKaryawanTitle">Tambah Karyawan</h3>
+        <button class="modal-close" onclick="closeModal('modalKaryawan')">✕</button>
+      </div>
+      <div id="alertKaryawan"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Nama *</label><input type="text" id="kNama" class="form-control" placeholder="Nama lengkap"></div>
+        <div class="form-group"><label class="form-label">Jabatan *</label><input type="text" id="kJabatan" class="form-control" placeholder="Jabatan"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Username *</label><input type="text" id="kUsername" class="form-control" placeholder="Username login"></div>
+        <div class="form-group"><label class="form-label">Password</label><input type="password" id="kPassword" class="form-control" placeholder="Kosong = tidak ubah"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Tunj. Jabatan (Rp)</label><input type="number" id="kTunjJab" class="form-control" value="0"></div>
+        <div class="form-group"><label class="form-label">Tunj. Istri (Rp)</label><input type="number" id="kTunjIstri" class="form-control" value="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Jml Anak</label><input type="number" id="kJmlAnak" class="form-control" value="0" min="0"></div>
+        <div class="form-group"><label class="form-label">Tunj. Anak (Rp)</label><input type="number" id="kTunjAnak" class="form-control" value="0"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Gaji Pokok / Bulan (Rp) *</label><input type="number" id="kPerBulan" class="form-control" value="0"></div>
+      <div class="form-group" id="aktifGroup" style="display:none">
+        <label class="form-label"><input type="checkbox" id="kAktif"> Karyawan Aktif</label>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="saveKaryawan()">💾 Simpan</button>
+    </div>
+  </div>
+
+  <!-- Modal Edit Absensi -->
+  <div class="modal-overlay hidden" id="modalAbsensi">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title">Edit Absensi</h3>
+        <button class="modal-close" onclick="closeModal('modalAbsensi')">✕</button>
+      </div>
+      <div id="alertAbsensi"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Jam Masuk</label><input type="time" id="editJamMasuk" class="form-control"></div>
+        <div class="form-group"><label class="form-label">Jam Keluar</label><input type="time" id="editJamKeluar" class="form-control"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Status</label>
+        <select id="editStatus" class="form-control">
+          <option value="hadir">Hadir</option><option value="izin">Izin</option>
+          <option value="sakit">Sakit</option><option value="cuti">Cuti</option>
+          <option value="tugas_luar">Tugas Luar</option><option value="alpa">Alpa</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Keterangan</label><textarea id="editKeterangan" class="form-control" rows="2"></textarea></div>
+      <button class="btn btn-primary btn-block" onclick="saveAbsensi()">💾 Simpan</button>
+      <input type="hidden" id="editAbsensiId">
+    </div>
+  </div>
+
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-brand">
+        <h3>🏛️ Pemdes Parungkamal</h3>
+        <p>Panel Admin</p>
+      </div>
+      <nav class="sidebar-nav">
+        <a class="nav-item active" data-page="pageDashboard" onclick="showPage(this)"><span class="icon">📊</span>Dashboard</a>
+        <a class="nav-item" data-page="pageAbsensi" onclick="showPage(this)"><span class="icon">📋</span>Absensi</a>
+        <a class="nav-item" data-page="pageGaji" onclick="showPage(this)"><span class="icon">💰</span>Slip Gaji</a>
+        <a class="nav-item" data-page="pageKaryawan" onclick="showPage(this)"><span class="icon">👥</span>Karyawan</a>
+        <a class="nav-item" data-page="pagePengaturan" onclick="showPage(this)"><span class="icon">⚙️</span>Pengaturan</a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="user-info">
+          <div class="user-avatar">👑</div>
+          <div><div class="user-name" id="adminNama">Admin</div><div class="user-role">Administrator</div></div>
+        </div>
+        <button onclick="logout()" style="margin-top:0.75rem;width:100%;padding:0.5rem;background:rgba(255,255,255,0.15);border:none;color:white;border-radius:8px;cursor:pointer;font-size:0.85rem">🚪 Keluar</button>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+      <div class="top-bar">
+        <div class="page-title" id="pageTitle">Dashboard</div>
+        <div style="font-size:0.85rem;color:var(--text-muted)" id="topBarDate"></div>
+      </div>
+      <div class="content-area" id="mainContent">
+
+        <!-- DASHBOARD -->
+        <div class="page active" id="pageDashboard">
+          <div class="stats-grid" id="statsGrid">
+            <div class="stat-card"><div class="stat-icon">👥</div><div class="stat-value" id="statTotal">-</div><div class="stat-label">Total Karyawan</div></div>
+            <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-value" id="statHadir">-</div><div class="stat-label">Hadir Hari Ini</div></div>
+            <div class="stat-card"><div class="stat-icon">⏰</div><div class="stat-value" id="statTerlambat">-</div><div class="stat-label">Terlambat</div></div>
+            <div class="stat-card"><div class="stat-icon">❌</div><div class="stat-value" id="statAlpa">-</div><div class="stat-label">Belum Absen</div></div>
+          </div>
+          <div class="card">
+            <div class="card-header">📋 Absensi Hari Ini — <span id="dashboardTanggal"></span></div>
+            <div class="card-body" style="padding:0">
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>No</th><th>Nama</th><th>Jabatan</th><th>Jam Masuk</th><th>Status</th><th>Terlambat</th></tr></thead>
+                  <tbody id="tbodyHariIni"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABSENSI -->
+        <div class="page" id="pageAbsensi">
+          <div class="card">
+            <div class="card-header">
+              <span>📋 Data Absensi</span>
+              <div style="display:flex;gap:0.5rem">
+                <button class="btn btn-success btn-sm" onclick="exportAbsensi('detail')">📥 Export Detail</button>
+                <button class="btn btn-info btn-sm" onclick="exportAbsensi('rekap')">📥 Export Rekap</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="filter-bar">
+                <select id="absBulan" onchange="loadAbsensiAdmin()">
+                  <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option>
+                  <option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option>
+                  <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
+                  <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+                </select>
+                <select id="absTahun" onchange="loadAbsensiAdmin()">
+                  <option value="2026">2026</option><option value="2025">2025</option>
+                </select>
+                <select id="absKaryawan" onchange="loadAbsensiAdmin()">
+                  <option value="">Semua Karyawan</option>
+                </select>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>No</th><th>Tanggal</th><th>Nama</th><th>Jam Masuk</th><th>Jam Keluar</th><th>Status</th><th>Terlambat</th><th>Potongan</th><th>Aksi</th></tr></thead>
+                  <tbody id="tbodyAbsensi"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GAJI -->
+        <div class="page" id="pageGaji">
+          <div class="card">
+            <div class="card-header">
+              <span>💰 Rekap Slip Gaji</span>
+              <button class="btn btn-success btn-sm" onclick="exportSlipGaji()">📥 Export Excel</button>
+            </div>
+            <div class="card-body">
+              <div class="filter-bar">
+                <select id="gajiBulan" onchange="loadGajiAdmin()">
+                  <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option>
+                  <option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option>
+                  <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
+                  <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+                </select>
+                <select id="gajiTahun" onchange="loadGajiAdmin()">
+                  <option value="2026">2026</option><option value="2025">2025</option>
+                </select>
+              </div>
+              <div id="gajiSummary" style="margin-bottom:1rem"></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>No</th><th>Nama</th><th>Jabatan</th><th>Gaji Pokok</th><th>Hadir</th><th>Terlambat</th><th>Pot. Terlambat</th><th>Pot. Alpa</th><th>Gaji Diterima</th></tr></thead>
+                  <tbody id="tbodyGaji"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KARYAWAN -->
+        <div class="page" id="pageKaryawan">
+          <div class="card">
+            <div class="card-header">
+              <span>👥 Data Karyawan</span>
+              <button class="btn btn-primary btn-sm" onclick="openModalKaryawan()">+ Tambah</button>
+            </div>
+            <div class="card-body" style="padding:0">
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>No</th><th>Nama</th><th>Jabatan</th><th>Username</th><th>Gaji Pokok</th><th>Status</th><th>Aksi</th></tr></thead>
+                  <tbody id="tbodyKaryawan"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PENGATURAN -->
+        <div class="page" id="pagePengaturan">
+          <div class="card">
+            <div class="card-header">⚙️ Pengaturan Sistem</div>
+            <div class="card-body">
+              <div id="alertPengaturan"></div>
+              <div class="form-row">
+                <div class="form-group"><label class="form-label">Jam Masuk Kerja</label><input type="time" id="setJamMasuk" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Jam Keluar Kerja</label><input type="time" id="setJamKeluar" class="form-control"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label class="form-label">Potongan Tidak Hadir (Rp)</label><input type="number" id="setPotAbsen" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Potongan Terlambat /Jam (Rp)</label><input type="number" id="setPotTerlambat" class="form-control"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label class="form-label">Nama Instansi</label><input type="text" id="setNamaInstansi" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Radius Absen (meter)</label><input type="number" id="setRadius" class="form-control"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label class="form-label">Koordinat Lat Kantor</label><input type="text" id="setLat" class="form-control" placeholder="-7.5166"></div>
+                <div class="form-group"><label class="form-label">Koordinat Lng Kantor</label><input type="text" id="setLng" class="form-control" placeholder="109.2167"></div>
+              </div>
+              <button class="btn btn-primary" onclick="savePengaturan()">💾 Simpan Pengaturan</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/utils.js"></script>
+  <script>
+    let user = getUser();
+    let editingKaryawanId = null;
+    let editingAbsensiId = null;
+    let karyawanList = [];
+
+    if (!user || user.role !== 'admin') window.location.href = '/';
+    document.getElementById('adminNama').textContent = user.nama;
+
+    const now = new Date();
+    document.getElementById('topBarDate').textContent = now.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+    document.getElementById('dashboardTanggal').textContent = now.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+
+    window.onload = async () => {
+      // Set default bulan
+      const m = now.getMonth() + 1;
+      document.getElementById('absBulan').value = m;
+      document.getElementById('gajiBulan').value = m;
+      await loadDashboard();
+      await loadKaryawan();
+      await loadPengaturan();
+    };
+
+    function showPage(el) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.getElementById(el.dataset.page).classList.add('active');
+      el.classList.add('active');
+      const titles = { pageDashboard: 'Dashboard', pageAbsensi: 'Data Absensi', pageGaji: 'Slip Gaji', pageKaryawan: 'Karyawan', pagePengaturan: 'Pengaturan' };
+      document.getElementById('pageTitle').textContent = titles[el.dataset.page] || '';
+      if (el.dataset.page === 'pageAbsensi') { loadAbsensiAdmin(); populateKaryawanFilter(); }
+      if (el.dataset.page === 'pageGaji') loadGajiAdmin();
+    }
+
+    async function loadDashboard() {
+      const today = now.toISOString().split('T')[0];
+      const [absensiHariIni, semua] = await Promise.all([
+        api.get(`/absensi/semua?bulan=${now.getMonth()+1}&tahun=${now.getFullYear()}`),
+        api.get('/karyawan')
+      ]);
+      const hari = (absensiHariIni || []).filter(a => a.tanggal === today);
+      const hadirKaryawan = semua ? semua.filter(k => k.role === 'karyawan' && k.aktif) : [];
+      const hadir = hari.filter(a => a.status === 'hadir').length;
+      const terlambat = hari.filter(a => a.terlambat_menit > 0).length;
+
+      document.getElementById('statTotal').textContent = hadirKaryawan.length;
+      document.getElementById('statHadir').textContent = hadir;
+      document.getElementById('statTerlambat').textContent = terlambat;
+      document.getElementById('statAlpa').textContent = Math.max(0, hadirKaryawan.length - hari.length);
+
+      const rows = hadirKaryawan.map((k, i) => {
+        const a = hari.find(h => h.karyawan_id === k.id);
+        return `<td>${i+1}</td><td>${k.nama}</td><td>${k.jabatan}</td>
+          <td>${a?.jam_masuk || '<span style="color:#999">-</span>'}</td>
+          <td>${a ? statusBadge(a.status) : '<span class="badge badge-secondary">Belum</span>'}</td>
+          <td>${a?.terlambat_menit > 0 ? `<span style="color:#dc3545">${a.terlambat_menit} mnt</span>` : '-'}</td>`;
+      });
+      renderTable(document.getElementById('tbodyHariIni'), rows, 6);
+    }
+
+    async function loadAbsensiAdmin() {
+      const bulan = document.getElementById('absBulan').value;
+      const tahun = document.getElementById('absTahun').value;
+      const kid = document.getElementById('absKaryawan').value;
+      let url = `/absensi/semua?bulan=${bulan}&tahun=${tahun}`;
+      if (kid) url += `&karyawan_id=${kid}`;
+      const data = await api.get(url);
+      const rows = (data || []).map((a, i) => `
+        <td>${i+1}</td>
+        <td>${formatTgl(a.tanggal)}</td>
+        <td>${a.nama}</td>
+        <td>${a.jam_masuk || '-'}</td>
+        <td>${a.jam_keluar || '-'}</td>
+        <td>${statusBadge(a.status)}</td>
+        <td>${a.terlambat_menit > 0 ? `<span style="color:#dc3545">${a.terlambat_menit} mnt</span>` : '-'}</td>
+        <td>${(a.potongan_terlambat + a.potongan_absen) > 0 ? `<span style="color:#dc3545">${formatRp(a.potongan_terlambat + a.potongan_absen)}</span>` : '-'}</td>
+        <td><button class="btn btn-warning btn-sm" onclick="openEditAbsensi(${JSON.stringify(a).replace(/"/g,'&quot;')})">✏️</button></td>`);
+      renderTable(document.getElementById('tbodyAbsensi'), rows, 9);
+    }
+
+    async function loadGajiAdmin() {
+      const bulan = document.getElementById('gajiBulan').value;
+      const tahun = document.getElementById('gajiTahun').value;
+      const data = await api.get(`/absensi/rekap-gaji?bulan=${bulan}&tahun=${tahun}`);
+      if (!data) return;
+      const totalGaji = data.reduce((s, g) => s + g.gaji_diterima, 0);
+      const totalPot = data.reduce((s, g) => s + g.total_potongan, 0);
+      document.getElementById('gajiSummary').innerHTML = `
+        <span class="summary-chip">Total Karyawan: ${data.length}</span>
+        <span class="summary-chip" style="color:#dc3545">Total Potongan: ${formatRp(totalPot)}</span>
+        <span class="summary-chip" style="background:#d4edda;color:#155724">Total Gaji Diterima: ${formatRp(totalGaji)}</span>`;
+      const rows = data.map((g, i) => `
+        <td>${i+1}</td><td>${g.nama}</td><td>${g.jabatan}</td>
+        <td>${formatRp(g.per_bulan)}</td>
+        <td>${g.hari_kerja} hari</td>
+        <td>${g.terlambat_total > 0 ? `<span style="color:#dc3545">${g.terlambat_total} mnt</span>` : '-'}</td>
+        <td>${formatRp(g.potongan_terlambat)}</td>
+        <td>${formatRp(g.potongan_absen)}</td>
+        <td><b style="color:var(--primary)">${formatRp(g.gaji_diterima)}</b></td>`);
+      renderTable(document.getElementById('tbodyGaji'), rows, 9);
+    }
+
+    async function loadKaryawan() {
+      karyawanList = await api.get('/karyawan') || [];
+      const rows = karyawanList.filter(k => k.role === 'karyawan').map((k, i) => `
+        <td>${i+1}</td><td>${k.nama}</td><td>${k.jabatan}</td><td>${k.username}</td>
+        <td>${formatRp(k.per_bulan)}</td>
+        <td>${k.aktif ? '<span class="badge badge-success">Aktif</span>' : '<span class="badge badge-danger">Nonaktif</span>'}</td>
+        <td><button class="btn btn-warning btn-sm" onclick="openEditKaryawan(${JSON.stringify(k).replace(/"/g,'&quot;')})">✏️</button></td>`);
+      renderTable(document.getElementById('tbodyKaryawan'), rows, 7);
+    }
+
+    function populateKaryawanFilter() {
+      const sel = document.getElementById('absKaryawan');
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">Semua Karyawan</option>' +
+        karyawanList.filter(k => k.role === 'karyawan').map(k => `<option value="${k.id}">${k.nama}</option>`).join('');
+      sel.value = cur;
+    }
+
+    async function loadPengaturan() {
+      const s = await api.get('/pengaturan');
+      if (!s) return;
+      document.getElementById('setJamMasuk').value = s.jam_masuk || '08:00';
+      document.getElementById('setJamKeluar').value = s.jam_keluar || '16:00';
+      document.getElementById('setPotAbsen').value = s.potongan_tidak_absen || 100000;
+      document.getElementById('setPotTerlambat').value = s.potongan_terlambat_per_jam || 10000;
+      document.getElementById('setNamaInstansi').value = s.nama_instansi || '';
+      document.getElementById('setRadius').value = s.radius_lokasi || 100;
+      document.getElementById('setLat').value = s.lokasi_lat || '';
+      document.getElementById('setLng').value = s.lokasi_lng || '';
+    }
+
+    async function savePengaturan() {
+      const r = await api.put('/pengaturan', {
+        jam_masuk: document.getElementById('setJamMasuk').value,
+        jam_keluar: document.getElementById('setJamKeluar').value,
+        potongan_tidak_absen: document.getElementById('setPotAbsen').value,
+        potongan_terlambat_per_jam: document.getElementById('setPotTerlambat').value,
+        nama_instansi: document.getElementById('setNamaInstansi').value,
+        radius_lokasi: document.getElementById('setRadius').value,
+        lokasi_lat: document.getElementById('setLat').value,
+        lokasi_lng: document.getElementById('setLng').value,
+      });
+      showAlert(r.ok ? '✅ Pengaturan disimpan' : (r.data.error || 'Gagal'), r.ok ? 'success' : 'danger', 'alertPengaturan');
+    }
+
+    function openModalKaryawan() {
+      editingKaryawanId = null;
+      document.getElementById('modalKaryawanTitle').textContent = 'Tambah Karyawan';
+      ['kNama','kJabatan','kUsername','kPassword'].forEach(id => document.getElementById(id).value = '');
+      ['kTunjJab','kTunjIstri','kJmlAnak','kTunjAnak','kPerBulan'].forEach(id => document.getElementById(id).value = 0);
+      document.getElementById('aktifGroup').style.display = 'none';
+      document.getElementById('modalKaryawan').classList.remove('hidden');
+    }
+
+    function openEditKaryawan(k) {
+      editingKaryawanId = k.id;
+      document.getElementById('modalKaryawanTitle').textContent = 'Edit Karyawan';
+      document.getElementById('kNama').value = k.nama;
+      document.getElementById('kJabatan').value = k.jabatan;
+      document.getElementById('kUsername').value = k.username;
+      document.getElementById('kPassword').value = '';
+      document.getElementById('kTunjJab').value = k.tunj_jab;
+      document.getElementById('kTunjIstri').value = k.tunj_istri;
+      document.getElementById('kJmlAnak').value = k.jml_anak;
+      document.getElementById('kTunjAnak').value = k.tunj_anak;
+      document.getElementById('kPerBulan').value = k.per_bulan;
+      document.getElementById('kAktif').checked = k.aktif === 1;
+      document.getElementById('aktifGroup').style.display = 'block';
+      document.getElementById('modalKaryawan').classList.remove('hidden');
+    }
+
+    async function saveKaryawan() {
+      const data = {
+        nama: document.getElementById('kNama').value,
+        jabatan: document.getElementById('kJabatan').value,
+        username: document.getElementById('kUsername').value,
+        tunj_jab: parseFloat(document.getElementById('kTunjJab').value) || 0,
+        tunj_istri: parseFloat(document.getElementById('kTunjIstri').value) || 0,
+        jml_anak: parseInt(document.getElementById('kJmlAnak').value) || 0,
+        tunj_anak: parseFloat(document.getElementById('kTunjAnak').value) || 0,
+        per_bulan: parseFloat(document.getElementById('kPerBulan').value) || 0,
+      };
+      const pass = document.getElementById('kPassword').value;
+      if (pass) data.password = pass;
+      if (editingKaryawanId) data.aktif = document.getElementById('kAktif').checked ? 1 : 0;
+
+      const r = editingKaryawanId
+        ? await api.put(`/karyawan/${editingKaryawanId}`, data)
+        : await api.post('/karyawan', data);
+
+      showAlert(r.ok ? '✅ Berhasil disimpan' : (r.data.error || 'Gagal'), r.ok ? 'success' : 'danger', 'alertKaryawan');
+      if (r.ok) { closeModal('modalKaryawan'); loadKaryawan(); }
+    }
+
+    function openEditAbsensi(a) {
+      editingAbsensiId = a.id;
+      document.getElementById('editJamMasuk').value = a.jam_masuk || '';
+      document.getElementById('editJamKeluar').value = a.jam_keluar || '';
+      document.getElementById('editStatus').value = a.status || 'hadir';
+      document.getElementById('editKeterangan').value = a.keterangan || '';
+      document.getElementById('editAbsensiId').value = a.id;
+      document.getElementById('modalAbsensi').classList.remove('hidden');
+    }
+
+    async function saveAbsensi() {
+      const r = await api.put(`/absensi/${editingAbsensiId}`, {
+        jam_masuk: document.getElementById('editJamMasuk').value,
+        jam_keluar: document.getElementById('editJamKeluar').value,
+        status: document.getElementById('editStatus').value,
+        keterangan: document.getElementById('editKeterangan').value,
+      });
+      showAlert(r.ok ? '✅ Berhasil' : (r.data.error || 'Gagal'), r.ok ? 'success' : 'danger', 'alertAbsensi');
+      if (r.ok) { closeModal('modalAbsensi'); loadAbsensiAdmin(); }
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function exportAbsensi(tipe) {
+      const bulan = document.getElementById('absBulan').value;
+      const tahun = document.getElementById('absTahun').value;
+      const kid = document.getElementById('absKaryawan').value;
+      let url = `/api/export/absensi?bulan=${bulan}&tahun=${tahun}&tipe=${tipe}`;
+      if (kid) url += `&karyawan_id=${kid}`;
+      window.open(url + `&token=${localStorage.getItem('token')}`, '_blank');
+    }
+
+    function exportSlipGaji() {
+      const bulan = document.getElementById('gajiBulan').value;
+      const tahun = document.getElementById('gajiTahun').value;
+      window.open(`/api/export/slip-gaji?bulan=${bulan}&tahun=${tahun}&token=${localStorage.getItem('token')}`, '_blank');
+    }
+  </script>
+</body>
+</html>

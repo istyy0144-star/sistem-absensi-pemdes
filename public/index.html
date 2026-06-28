@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Absensi Pemdes Parungkamal</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .logo-circle { width: 80px; height: 80px; background: linear-gradient(135deg, #1a6b3c, #2d9459); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; margin: 0 auto 1rem; }
+    .divider { margin: 1.2rem 0; text-align: center; color: var(--text-muted); font-size: 0.85rem; position: relative; }
+    .divider::before, .divider::after { content: ''; position: absolute; top: 50%; width: 42%; height: 1px; background: var(--border); }
+    .divider::before { left: 0; } .divider::after { right: 0; }
+  </style>
+</head>
+<body>
+  <div class="auth-page" id="loginPage">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <div class="logo-circle">🏛️</div>
+        <h2>Desa Parungkamal</h2>
+        <p>Sistem Absensi & Gaji Perangkat Desa</p>
+      </div>
+      <div id="alertBox"></div>
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <input type="text" id="username" class="form-control" placeholder="Masukkan username" autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" id="password" class="form-control" placeholder="Masukkan password" autocomplete="current-password">
+      </div>
+      <button class="btn btn-primary btn-block btn-lg" onclick="doLogin()" id="loginBtn">
+        🔐 Masuk
+      </button>
+      <div class="divider">Kecamatan Lumbir, Kabupaten Banyumas</div>
+      <p style="text-align:center;font-size:0.78rem;color:var(--text-muted)">© 2026 Pemdes Parungkamal</p>
+    </div>
+  </div>
+
+  <script src="/js/utils.js"></script>
+  <script>
+    // Auto redirect jika sudah login
+    window.onload = () => {
+      const user = getUser();
+      const token = localStorage.getItem('token');
+      if (user && token) {
+        window.location.href = user.role === 'admin' ? '/admin.html' : '/karyawan.html';
+      }
+      document.getElementById('password').addEventListener('keypress', e => { if (e.key === 'Enter') doLogin(); });
+    };
+
+    async function doLogin() {
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      if (!username || !password) { showAlert('Isi username dan password', 'danger'); return; }
+
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true; btn.textContent = 'Memuat...';
+
+      const result = await api.post('/auth/login', { username, password });
+      btn.disabled = false; btn.innerHTML = '🔐 Masuk';
+
+      if (result.ok) {
+        localStorage.setItem('token', result.data.token);
+        localStorage.setItem('user', JSON.stringify(result.data.user));
+        window.location.href = result.data.user.role === 'admin' ? '/admin.html' : '/karyawan.html';
+      } else {
+        showAlert(result.data.error || 'Login gagal', 'danger');
+      }
+    }
+  </script>
+</body>
+</html>

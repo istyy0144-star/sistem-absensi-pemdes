@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Absensi Karyawan</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    body { background: #f4f6f9; }
+    .page { display: none; padding-bottom: 80px; }
+    .page.active { display: block; }
+    .top-header { background: var(--primary); color: white; padding: 1rem 1.2rem; display: flex; align-items: center; justify-content: space-between; }
+    .top-header h3 { font-size: 1rem; }
+    .top-header small { opacity: 0.8; font-size: 0.78rem; }
+    .absen-btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1rem; }
+    .absen-btn-large { padding: 1.5rem; border-radius: 16px; border: none; cursor: pointer; font-size: 1rem; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; transition: transform 0.15s; }
+    .absen-btn-large:active { transform: scale(0.97); }
+    .absen-btn-large .btn-icon { font-size: 2rem; }
+    .absen-btn-masuk { background: linear-gradient(135deg, #28a745, #20893b); color: white; }
+    .absen-btn-keluar { background: linear-gradient(135deg, #dc3545, #b02a37); color: white; }
+    .absen-btn-disabled { opacity: 0.5; cursor: not-allowed; }
+    .gaji-row { display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0; border-bottom: 1px dashed var(--border); font-size: 0.875rem; }
+    .gaji-row:last-child { border: none; }
+    .gaji-total { background: var(--primary-light); border-radius: 10px; padding: 1rem; margin-top: 0.5rem; text-align: center; }
+    .gaji-total-label { font-size: 0.85rem; color: var(--text-muted); }
+    .gaji-total-value { font-size: 1.6rem; font-weight: 700; color: var(--primary); }
+    .izin-tab { display: flex; gap: 0.5rem; padding: 0 1rem; overflow-x: auto; margin-bottom: 1rem; }
+    .izin-tab-btn { padding: 0.4rem 0.9rem; border-radius: 20px; border: 1.5px solid var(--border); background: white; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
+    .izin-tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+    .riwayat-item { background: white; border-radius: 10px; margin: 0 1rem 0.75rem; padding: 0.9rem 1rem; box-shadow: 0 1px 6px rgba(0,0,0,0.07); }
+    .riwayat-item .ri-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+    .riwayat-item .ri-date { font-weight: 600; font-size: 0.88rem; }
+    .riwayat-item .ri-detail { font-size: 0.8rem; color: var(--text-muted); }
+    .section-title { padding: 0.75rem 1rem 0.25rem; font-weight: 700; font-size: 0.95rem; color: var(--text); }
+    .camera-modal { position: fixed; inset: 0; background: #000; z-index: 2000; display: flex; flex-direction: column; }
+    .camera-modal.hidden { display: none; }
+    .camera-top { padding: 1rem; display: flex; justify-content: space-between; align-items: center; color: white; }
+    .camera-body { flex: 1; position: relative; overflow: hidden; }
+    #video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    .face-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+    .face-oval { width: 220px; height: 280px; border: 3px solid rgba(255,255,255,0.9); border-radius: 50%; box-shadow: 0 0 0 2000px rgba(0,0,0,0.45); }
+    .camera-guide { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); color: white; font-size: 0.85rem; text-align: center; background: rgba(0,0,0,0.5); padding: 0.5rem 1rem; border-radius: 20px; }
+    .camera-bottom { padding: 1.5rem; display: flex; justify-content: center; align-items: center; gap: 2rem; }
+    .capture-btn { width: 70px; height: 70px; border-radius: 50%; background: white; border: 5px solid rgba(255,255,255,0.4); cursor: pointer; }
+    .capture-btn:active { transform: scale(0.95); }
+    canvas { display: none; }
+    .info-chip { display: inline-flex; align-items: center; gap: 0.3rem; background: rgba(255,255,255,0.15); border-radius: 20px; padding: 0.25rem 0.75rem; font-size: 0.78rem; color: white; margin-top: 0.25rem; }
+    .preview-img { width: 100%; border-radius: 10px; margin-bottom: 0.5rem; max-height: 200px; object-fit: cover; }
+  </style>
+</head>
+<body>
+  <!-- Camera Modal -->
+  <div class="camera-modal hidden" id="cameraModal">
+    <div class="camera-top">
+      <button onclick="cancelCamera()" style="background:none;border:none;color:white;font-size:1.5rem;cursor:pointer">✕</button>
+      <span id="cameraTitle" style="font-weight:600">Absen Masuk</span>
+      <div style="width:30px"></div>
+    </div>
+    <div class="camera-body">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="face-overlay"><div class="face-oval"></div></div>
+      <div class="camera-guide">📍 Posisikan wajah dalam lingkaran</div>
+    </div>
+    <canvas id="photoCanvas"></canvas>
+    <div class="camera-bottom">
+      <div style="color:white;font-size:0.8rem;text-align:center" id="captureInfo"></div>
+      <button class="capture-btn" onclick="takeFoto()" title="Ambil Foto"></button>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <div class="top-header" id="topHeader">
+    <div>
+      <h3 id="headerNama">Loading...</h3>
+      <small id="headerJabatan"></small>
+    </div>
+    <div style="display:flex;align-items:center;gap:0.75rem">
+      <div class="info-chip" id="headerWaktu"></div>
+      <button onclick="logout()" style="background:rgba(255,255,255,0.2);border:none;color:white;padding:0.4rem 0.7rem;border-radius:8px;cursor:pointer;font-size:0.85rem">Keluar</button>
+    </div>
+  </div>
+
+  <!-- Alert Box -->
+  <div style="padding:0 1rem;margin-top:0.5rem" id="alertBox"></div>
+
+  <!-- Pages -->
+  <!-- Halaman Beranda -->
+  <div class="page active" id="pageHome">
+    <div class="absen-clock" style="padding:1rem 1rem 0.5rem">
+      <div class="clock-time" id="clockTime">--:--:--</div>
+      <div class="clock-date" id="clockDate"></div>
+    </div>
+
+    <!-- Status Absensi -->
+    <div style="padding:0 1rem;margin-bottom:0.5rem" id="statusAbsensi">
+      <div class="absen-status-card belum">
+        <div class="status-label">Status Hari Ini</div>
+        <div class="status-value">⏳ Belum Absen</div>
+      </div>
+    </div>
+
+    <!-- Tombol Absen -->
+    <div class="absen-btn-group">
+      <button class="absen-btn-large absen-btn-masuk" id="btnMasuk" onclick="openCamera('masuk')">
+        <span class="btn-icon">👆</span>
+        <span>Absen Masuk</span>
+      </button>
+      <button class="absen-btn-large absen-btn-keluar" id="btnKeluar" onclick="openCamera('keluar')">
+        <span class="btn-icon">👋</span>
+        <span>Absen Keluar</span>
+      </button>
+    </div>
+
+    <!-- Informasi Gaji Singkat -->
+    <div class="card" style="margin:0 1rem">
+      <div class="card-header">💰 Info Gaji Bulan Ini</div>
+      <div class="card-body" id="infoGajiSingkat" style="padding:1rem">
+        <div style="text-align:center;color:var(--text-muted);padding:1rem">Memuat...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Halaman Izin -->
+  <div class="page" id="pageIzin">
+    <div style="padding:1rem">
+      <div class="card">
+        <div class="card-header">📝 Pengajuan Izin / Cuti</div>
+        <div class="card-body">
+          <div class="izin-tab" id="izinTab">
+            <button class="izin-tab-btn active" data-status="izin" onclick="selectIzinType(this)">Izin</button>
+            <button class="izin-tab-btn" data-status="sakit" onclick="selectIzinType(this)">Sakit</button>
+            <button class="izin-tab-btn" data-status="cuti" onclick="selectIzinType(this)">Cuti</button>
+            <button class="izin-tab-btn" data-status="tugas_luar" onclick="selectIzinType(this)">Tugas Luar</button>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tanggal</label>
+            <input type="date" id="izinTanggal" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Keterangan</label>
+            <textarea id="izinKeterangan" class="form-control" rows="3" placeholder="Tuliskan keterangan..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Dokumen (opsional)</label>
+            <input type="file" id="izinDokumen" class="form-control" accept="image/*,.pdf">
+          </div>
+          <div id="alertBoxIzin"></div>
+          <button class="btn btn-primary btn-block" onclick="submitIzin()">✅ Ajukan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Halaman Riwayat -->
+  <div class="page" id="pageRiwayat">
+    <div style="padding:1rem 1rem 0.5rem;display:flex;gap:0.5rem;align-items:center">
+      <select id="filterBulan" class="form-control" style="flex:1" onchange="loadRiwayat()">
+        <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option>
+        <option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option>
+        <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
+        <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+      </select>
+      <select id="filterTahun" class="form-control" style="width:90px" onchange="loadRiwayat()">
+        <option value="2026">2026</option><option value="2025">2025</option>
+      </select>
+    </div>
+    <div id="riwayatList"></div>
+  </div>
+
+  <!-- Halaman Gaji -->
+  <div class="page" id="pageGaji">
+    <div style="padding:1rem 1rem 0.5rem;display:flex;gap:0.5rem">
+      <select id="gajiBulan" class="form-control" style="flex:1" onchange="loadGaji()">
+        <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option>
+        <option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option>
+        <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
+        <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+      </select>
+      <select id="gajiTahun" class="form-control" style="width:90px" onchange="loadGaji()">
+        <option value="2026">2026</option><option value="2025">2025</option>
+      </select>
+    </div>
+    <div style="padding:0 1rem" id="gajiDetail">
+      <div style="text-align:center;padding:2rem;color:var(--text-muted)">Memuat slip gaji...</div>
+    </div>
+  </div>
+
+  <!-- Halaman Profil -->
+  <div class="page" id="pageProfil">
+    <div style="padding:1rem">
+      <div class="card">
+        <div class="card-body" style="text-align:center">
+          <div id="fotoWajahPreview" style="width:100px;height:100px;border-radius:50%;background:#e8f5ee;display:flex;align-items:center;justify-content:center;font-size:3rem;margin:0 auto 1rem;overflow:hidden">👤</div>
+          <h3 id="profilNama" style="font-size:1.1rem"></h3>
+          <p id="profilJabatan" style="color:var(--text-muted);font-size:0.9rem;margin-top:0.25rem"></p>
+          <button class="btn btn-outline btn-sm" style="margin-top:0.75rem" onclick="openCamera('faceid')">📷 Update Face ID</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">🔑 Ganti Password</div>
+        <div class="card-body">
+          <div id="alertBoxProfil"></div>
+          <div class="form-group"><label class="form-label">Password Lama</label><input type="password" id="oldPass" class="form-control" placeholder="Password saat ini"></div>
+          <div class="form-group"><label class="form-label">Password Baru</label><input type="password" id="newPass" class="form-control" placeholder="Password baru"></div>
+          <div class="form-group"><label class="form-label">Konfirmasi</label><input type="password" id="confPass" class="form-control" placeholder="Ulangi password baru"></div>
+          <button class="btn btn-primary btn-block" onclick="gantiPassword()">💾 Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Nav -->
+  <nav class="bottom-nav">
+    <button class="bottom-nav-item active" data-page="pageHome" onclick="showPage(this)"><span class="nav-icon">🏠</span>Beranda</button>
+    <button class="bottom-nav-item" data-page="pageIzin" onclick="showPage(this)"><span class="nav-icon">📝</span>Izin</button>
+    <button class="bottom-nav-item" data-page="pageRiwayat" onclick="showPage(this)"><span class="nav-icon">📋</span>Riwayat</button>
+    <button class="bottom-nav-item" data-page="pageGaji" onclick="showPage(this)"><span class="nav-icon">💰</span>Gaji</button>
+    <button class="bottom-nav-item" data-page="pageProfil" onclick="showPage(this)"><span class="nav-icon">👤</span>Profil</button>
+  </nav>
+
+  <script src="/js/utils.js"></script>
+  <script>
+    let user = getUser();
+    let absensiHariIni = null;
+    let currentAction = 'masuk';
+    let selectedIzinStatus = 'izin';
+    let lokasi = { lat: null, lng: null };
+
+    // Auth guard
+    if (!user || user.role !== 'karyawan') window.location.href = '/';
+
+    // Init
+    window.onload = async () => {
+      document.getElementById('headerNama').textContent = user.nama;
+      document.getElementById('headerJabatan').textContent = user.jabatan;
+      document.getElementById('profilNama').textContent = user.nama;
+      document.getElementById('profilJabatan').textContent = user.jabatan;
+
+      const now = new Date();
+      document.getElementById('filterBulan').value = now.getMonth() + 1;
+      document.getElementById('gajiBulan').value = now.getMonth() + 1;
+      document.getElementById('izinTanggal').value = now.toISOString().split('T')[0];
+
+      setInterval(() => {
+        const t = new Date();
+        document.getElementById('clockTime').textContent = t.toLocaleTimeString('id-ID');
+        document.getElementById('clockDate').textContent = t.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+        document.getElementById('headerWaktu').textContent = t.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      }, 1000);
+
+      await loadAbsensiHariIni();
+      await loadGajiSingkat();
+      lokasi = await getLocation();
+    };
+
+    function showPage(btn) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.bottom-nav-item').forEach(b => b.classList.remove('active'));
+      document.getElementById(btn.dataset.page).classList.add('active');
+      btn.classList.add('active');
+      if (btn.dataset.page === 'pageRiwayat') loadRiwayat();
+      if (btn.dataset.page === 'pageGaji') loadGaji();
+      if (btn.dataset.page === 'pageProfil') loadProfil();
+    }
+
+    async function loadAbsensiHariIni() {
+      absensiHariIni = await api.get('/absensi/hari-ini');
+      updateStatusAbsensi();
+    }
+
+    function updateStatusAbsensi() {
+      const box = document.getElementById('statusAbsensi');
+      const btnMasuk = document.getElementById('btnMasuk');
+      const btnKeluar = document.getElementById('btnKeluar');
+
+      if (!absensiHariIni) {
+        box.innerHTML = `<div class="absen-status-card belum"><div class="status-label">Status Hari Ini</div><div class="status-value">⏳ Belum Absen Masuk</div></div>`;
+        btnMasuk.classList.remove('absen-btn-disabled');
+        btnKeluar.classList.add('absen-btn-disabled');
+        btnKeluar.onclick = null;
+      } else if (absensiHariIni.jam_masuk && !absensiHariIni.jam_keluar) {
+        const terlambat = absensiHariIni.terlambat_menit;
+        box.innerHTML = `<div class="absen-status-card hadir"><div class="status-label">Sudah Absen Masuk</div><div class="status-value">✅ ${absensiHariIni.jam_masuk} ${terlambat > 0 ? `<small style="font-size:0.7rem;color:#dc3545">(Terlambat ${terlambat} mnt)</small>` : ''}</div></div>`;
+        btnMasuk.classList.add('absen-btn-disabled');
+        btnMasuk.onclick = null;
+        btnKeluar.classList.remove('absen-btn-disabled');
+        btnKeluar.onclick = () => openCamera('keluar');
+      } else if (absensiHariIni.jam_keluar) {
+        box.innerHTML = `<div class="absen-status-card hadir"><div class="status-label">Absensi Selesai</div><div class="status-value">✅ Masuk: ${absensiHariIni.jam_masuk} — Keluar: ${absensiHariIni.jam_keluar}</div></div>`;
+        btnMasuk.classList.add('absen-btn-disabled'); btnMasuk.onclick = null;
+        btnKeluar.classList.add('absen-btn-disabled'); btnKeluar.onclick = null;
+      } else if (['izin','sakit','cuti','tugas_luar'].includes(absensiHariIni?.status)) {
+        const label = { izin: 'Izin', sakit: 'Sakit', cuti: 'Cuti', tugas_luar: 'Tugas Luar' };
+        box.innerHTML = `<div class="absen-status-card hadir"><div class="status-label">Status</div><div class="status-value">📋 ${label[absensiHariIni.status]}</div></div>`;
+        btnMasuk.classList.add('absen-btn-disabled'); btnKeluar.classList.add('absen-btn-disabled');
+      }
+    }
+
+    async function loadGajiSingkat() {
+      const now = new Date();
+      const data = await api.get(`/absensi/rekap-gaji?bulan=${now.getMonth()+1}&tahun=${now.getFullYear()}`);
+      if (!data || !data[0]) return;
+      const g = data[0];
+      document.getElementById('infoGajiSingkat').innerHTML = `
+        <div class="gaji-row"><span>Gaji Pokok</span><span>${formatRp(g.per_bulan)}</span></div>
+        <div class="gaji-row" style="color:${g.potongan_terlambat > 0 ? '#dc3545' : 'inherit'}"><span>Pot. Keterlambatan</span><span>- ${formatRp(g.potongan_terlambat)}</span></div>
+        <div class="gaji-row" style="color:${g.potongan_absen > 0 ? '#dc3545' : 'inherit'}"><span>Pot. Tidak Hadir</span><span>- ${formatRp(g.potongan_absen)}</span></div>
+        <div class="gaji-total"><div class="gaji-total-label">Estimasi Gaji Diterima</div><div class="gaji-total-value">${formatRp(g.gaji_diterima)}</div></div>`;
+    }
+
+    async function loadRiwayat() {
+      const bulan = document.getElementById('filterBulan').value;
+      const tahun = document.getElementById('filterTahun').value;
+      const data = await api.get(`/absensi/riwayat?bulan=${bulan}&tahun=${tahun}`);
+      const list = document.getElementById('riwayatList');
+      if (!data || data.length === 0) { list.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--text-muted)">Belum ada data absensi</div>'; return; }
+      list.innerHTML = data.map(a => `
+        <div class="riwayat-item">
+          <div class="ri-header">
+            <div class="ri-date">${formatTgl(a.tanggal)}</div>
+            ${statusBadge(a.status)}
+          </div>
+          <div class="ri-detail">
+            ${a.jam_masuk ? `⏰ Masuk: ${a.jam_masuk}` : ''}
+            ${a.jam_keluar ? ` | Keluar: ${a.jam_keluar}` : ''}
+            ${a.terlambat_menit > 0 ? `<span style="color:#dc3545"> | Terlambat: ${a.terlambat_menit} mnt</span>` : ''}
+          </div>
+          ${a.keterangan ? `<div class="ri-detail" style="margin-top:2px">📝 ${a.keterangan}</div>` : ''}
+          ${(a.potongan_terlambat + a.potongan_absen) > 0 ? `<div class="ri-detail" style="color:#dc3545;margin-top:2px">💸 Potongan: ${formatRp(a.potongan_terlambat + a.potongan_absen)}</div>` : ''}
+        </div>`).join('');
+    }
+
+    async function loadGaji() {
+      const bulan = document.getElementById('gajiBulan').value;
+      const tahun = document.getElementById('gajiTahun').value;
+      const data = await api.get(`/absensi/rekap-gaji?bulan=${bulan}&tahun=${tahun}`);
+      const el = document.getElementById('gajiDetail');
+      if (!data || !data[0]) { el.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--text-muted)">Tidak ada data</div>'; return; }
+      const g = data[0];
+      const namaBulan = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][parseInt(bulan)];
+      el.innerHTML = `
+        <div class="card">
+          <div class="card-header">📄 Slip Gaji — ${namaBulan} ${tahun}</div>
+          <div class="card-body">
+            <div class="gaji-row"><span>Tunjangan Jabatan</span><span>${formatRp(g.tunj_jab)}</span></div>
+            <div class="gaji-row"><span>Tunjangan Istri</span><span>${formatRp(g.tunj_istri)}</span></div>
+            <div class="gaji-row"><span>Tunjangan Anak (${g.jml_anak} anak)</span><span>${formatRp(g.tunj_anak)}</span></div>
+            <hr style="margin:0.5rem 0;border:none;border-top:1px solid var(--border)">
+            <div class="gaji-row"><b>Gaji Pokok</b><b>${formatRp(g.per_bulan)}</b></div>
+            <hr style="margin:0.5rem 0;border:none;border-top:1px solid var(--border)">
+            <div class="gaji-row" style="color:#dc3545"><span>Pot. Keterlambatan</span><span>- ${formatRp(g.potongan_terlambat)}</span></div>
+            <div class="gaji-row" style="color:#dc3545"><span>Pot. Tidak Hadir</span><span>- ${formatRp(g.potongan_absen)}</span></div>
+            <div class="gaji-total" style="margin-top:1rem">
+              <div class="gaji-total-label">GAJI DITERIMA</div>
+              <div class="gaji-total-value">${formatRp(g.gaji_diterima)}</div>
+            </div>
+            <div style="display:flex;gap:0.5rem;margin-top:1rem;font-size:0.8rem;color:var(--text-muted);justify-content:center">
+              <span>✅ Hadir: ${g.hari_kerja} hari</span>
+              <span>⏱ Terlambat: ${g.terlambat_total} mnt</span>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    async function loadProfil() {
+      const profil = await api.get('/karyawan/profil');
+      if (profil?.foto_wajah) {
+        const el = document.getElementById('fotoWajahPreview');
+        el.innerHTML = `<img src="${profil.foto_wajah}" style="width:100%;height:100%;object-fit:cover">`;
+      }
+    }
+
+    // CAMERA
+    function openCamera(action) {
+      currentAction = action;
+      const titles = { masuk: 'Absen Masuk', keluar: 'Absen Keluar', faceid: 'Update Face ID' };
+      document.getElementById('cameraTitle').textContent = titles[action];
+      document.getElementById('cameraModal').classList.remove('hidden');
+      document.getElementById('captureInfo').textContent = '';
+      startCamera(document.getElementById('video'));
+    }
+
+    function cancelCamera() {
+      stopCamera();
+      document.getElementById('cameraModal').classList.add('hidden');
+    }
+
+    async function takeFoto() {
+      const video = document.getElementById('video');
+      const canvas = document.getElementById('photoCanvas');
+      const foto = capturePhoto(video, canvas);
+      stopCamera();
+      document.getElementById('cameraModal').classList.add('hidden');
+
+      if (currentAction === 'faceid') {
+        const r = await api.put('/karyawan/foto-wajah', { foto_wajah: foto });
+        showAlert(r.ok ? 'Face ID berhasil diperbarui' : (r.data.error || 'Gagal'), r.ok ? 'success' : 'danger');
+        if (r.ok) loadProfil();
+        return;
+      }
+
+      // Upload foto
+      const fd = new FormData();
+      fd.append('foto', dataURLtoBlob(foto), 'foto.jpg');
+      fd.append('lokasi_lat', lokasi.lat || '');
+      fd.append('lokasi_lng', lokasi.lng || '');
+
+      const endpoint = currentAction === 'masuk' ? '/absensi/masuk' : '/absensi/keluar';
+      const r = await api.post(endpoint, fd, true);
+
+      if (r.ok) {
+        let msg = currentAction === 'masuk'
+          ? `✅ Absen masuk berhasil jam ${r.data.jam}${r.data.terlambat > 0 ? ` (Terlambat ${r.data.terlambat} mnt, potongan ${formatRp(r.data.potongan)})` : ''}`
+          : `✅ Absen keluar berhasil jam ${r.data.jam}`;
+        showAlert(msg, 'success');
+        await loadAbsensiHariIni();
+        await loadGajiSingkat();
+      } else {
+        showAlert(r.data.error || 'Gagal absen', 'danger');
+      }
+    }
+
+    // IZIN
+    function selectIzinType(btn) {
+      document.querySelectorAll('.izin-tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedIzinStatus = btn.dataset.status;
+    }
+
+    async function submitIzin() {
+      const keterangan = document.getElementById('izinKeterangan').value;
+      const tanggal = document.getElementById('izinTanggal').value;
+      const dok = document.getElementById('izinDokumen').files[0];
+
+      const fd = new FormData();
+      fd.append('status', selectedIzinStatus);
+      fd.append('keterangan', keterangan);
+      fd.append('tanggal', tanggal);
+      if (dok) fd.append('dokumen', dok);
+
+      const r = await api.post('/absensi/izin', fd, true);
+      showAlert(r.ok ? r.data.message : (r.data.error || 'Gagal'), r.ok ? 'success' : 'danger', 'alertBoxIzin');
+      if (r.ok) { document.getElementById('izinKeterangan').value = ''; loadAbsensiHariIni(); }
+    }
+
+    async function gantiPassword() {
+      const oldPass = document.getElementById('oldPass').value;
+      const newPass = document.getElementById('newPass').value;
+      const confPass = document.getElementById('confPass').value;
+      if (!oldPass || !newPass) { showAlert('Isi semua field', 'danger', 'alertBoxProfil'); return; }
+      if (newPass !== confPass) { showAlert('Password baru tidak cocok', 'danger', 'alertBoxProfil'); return; }
+      const r = await api.post('/auth/change-password', { oldPassword: oldPass, newPassword: newPass });
+      showAlert(r.ok ? 'Password berhasil diubah' : (r.data.error || 'Gagal'), r.ok ? 'success' : 'danger', 'alertBoxProfil');
+      if (r.ok) { document.getElementById('oldPass').value = ''; document.getElementById('newPass').value = ''; document.getElementById('confPass').value = ''; }
+    }
+  </script>
+</body>
+</html>
